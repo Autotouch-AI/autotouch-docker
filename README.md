@@ -4,18 +4,22 @@
 
 This repository builds the official multi-architecture (`linux/amd64`, `linux/arm64`) container image for [`autotouch-cli`](https://pypi.org/project/autotouch-cli/), giving scripts, CI/CD pipelines, and AI agents command-driven access to the Autotouch Smart Table developer API without managing a local Python environment.
 
+Published to both **Docker Hub** (`nicoloat/autotouch-cli`) and **GitHub Container Registry** (`ghcr.io/autotouch-ai/autotouch-cli`).
+
 ## Quick Start
 
 Show available commands:
 
 ```bash
 docker run --rm nicoloat/autotouch-cli --help
+# Or via GitHub Container Registry:
+docker run --rm ghcr.io/autotouch-ai/autotouch-cli --help
 ```
 
 Check the installed CLI version:
 
 ```bash
-docker run --rm nicoloat/autotouch-cli --version
+docker run --rm ghcr.io/autotouch-ai/autotouch-cli --version
 ```
 
 ## Authenticate with a Developer API Key
@@ -26,17 +30,17 @@ Generate a scoped Developer API Key (`stk_...`) in Autotouch Settings (see the [
 # Verify authentication
 docker run --rm \
   -e AUTOTOUCH_API_KEY="$AUTOTOUCH_API_KEY" \
-  nicoloat/autotouch-cli auth check --output json
+  ghcr.io/autotouch-ai/autotouch-cli auth check --output json
 
 # Inspect workspace capabilities
 docker run --rm \
   -e AUTOTOUCH_API_KEY="$AUTOTOUCH_API_KEY" \
-  nicoloat/autotouch-cli capabilities --output json
+  ghcr.io/autotouch-ai/autotouch-cli capabilities --output json
 
 # List Smart Tables
 docker run --rm \
   -e AUTOTOUCH_API_KEY="$AUTOTOUCH_API_KEY" \
-  nicoloat/autotouch-cli tables list --output json
+  ghcr.io/autotouch-ai/autotouch-cli tables list --output json
 ```
 
 ### Environment Variables
@@ -54,7 +58,7 @@ If you use `autotouch setup` or `autotouch auth set-key` across container runs, 
 ```bash
 docker run --rm \
   -v "$HOME/.config/autotouch:/home/autotouch/.config/autotouch" \
-  nicoloat/autotouch-cli auth show
+  ghcr.io/autotouch-ai/autotouch-cli auth show
 ```
 
 ## CI/CD Usage Example
@@ -72,7 +76,7 @@ jobs:
         run: |
           docker run --rm \
             -e AUTOTOUCH_API_KEY \
-            nicoloat/autotouch-cli auth check --output json
+            ghcr.io/autotouch-ai/autotouch-cli auth check --output json
 ```
 
 ## Building Locally
