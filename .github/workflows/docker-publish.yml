@@ -1,0 +1,129 @@
+name: Docker Build and Publish
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      cli_version:
+        description: "autotouch-cli PyPI version to build (leave empty for Dockerfile default)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build and smoke test image
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build image for local smoke test
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: autotouch-cli:ci
+          build-args: |
+            ${{ inputs.cli_version != '' && format('AUTOTOUCH_CLI_VERSION={0}', inputs.cli_version) || '' }}
+
+      - name: Verify non-root user
+        run: |
+          USER_ID="$(docker run --rm --entrypoint id autotouch-cli:ci -u)"
+          USER_NAME="$(docker run --rm --entrypoint id autotouch-cli:ci -un)"
+          echo "Container user: ${USER_NAME} (uid=${USER_ID})"
+          test "${USER_NAME}" = "autotouch"
+          test "${USER_ID}" = "10001"
+
+      - name: Smoke test autotouch --help
+        run: docker run --rm autotouch-cli:ci --help
+
+      - name: Smoke test autotouch --version
+        run: docker run --rm autotouch-cli:ci --version
+
+  publish:
+    name: Publish multi-arch image to Docker Hub
+    needs: build-and-test
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check Docker Hub credentials
+        id: creds
+        env:
+          DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+          DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+          DOCKERHUB_REPO: ${{ vars.DOCKERHUB_REPO }}
+        run: |
+          if [ -n "${DOCKERHUB_USERNAME}" ] && [ -n "${DOCKERHUB_TOKEN}" ]; then
+            REPO="${DOCKERHUB_REPO:-${DOCKERHUB_USERNAME}/autotouch-cli}"
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+            echo "repo=${REPO}" >> "$GITHUB_OUTPUT"
+            echo "Docker Hub credentials detected; publishing to ${REPO}."
+          else
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            echo "Docker Hub credentials not configured yet; skipping publish."
+          fi
+
+      - name: Set up QEMU
+        if: steps.creds.outputs.ready == 'true'
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        if: steps.creds.outputs.ready == 'true'
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to Docker Hub
+        if: steps.creds.outputs.ready == 'true'
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Extract Docker metadata
+        id: meta
+        if: steps.creds.outputs.ready == 'true'
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.creds.outputs.repo }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern=v{{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build and push multi-arch image
+        if: steps.creds.outputs.ready == 'true'
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            ${{ inputs.cli_version != '' && format('AUTOTOUCH_CLI_VERSION={0}', inputs.cli_version) || '' }}
+
+      - name: Sync README.md to Docker Hub description
+        if: steps.creds.outputs.ready == 'true'
+        uses: peter-evans/dockerhub-description@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+          repository: ${{ steps.creds.outputs.repo }}
+          short-description: "Official CLI container image for Autotouch AI — AI-first sales engagement platform."
+          readme-filepath: ./README.md
