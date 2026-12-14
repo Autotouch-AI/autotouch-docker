@@ -9,13 +9,13 @@ This repository builds the official multi-architecture (`linux/amd64`, `linux/ar
 Show available commands:
 
 ```bash
-docker run --rm autotouchai/autotouch-cli --help
+docker run --rm nicoloat/autotouch-cli --help
 ```
 
 Check the installed CLI version:
 
 ```bash
-docker run --rm autotouchai/autotouch-cli --version
+docker run --rm nicoloat/autotouch-cli --version
 ```
 
 ## Authenticate with a Developer API Key
@@ -26,17 +26,17 @@ Generate a scoped Developer API Key (`stk_...`) in Autotouch Settings (see the [
 # Verify authentication
 docker run --rm \
   -e AUTOTOUCH_API_KEY="$AUTOTOUCH_API_KEY" \
-  autotouchai/autotouch-cli auth check --output json
+  nicoloat/autotouch-cli auth check --output json
 
 # Inspect workspace capabilities
 docker run --rm \
   -e AUTOTOUCH_API_KEY="$AUTOTOUCH_API_KEY" \
-  autotouchai/autotouch-cli capabilities --output json
+  nicoloat/autotouch-cli capabilities --output json
 
 # List Smart Tables
 docker run --rm \
   -e AUTOTOUCH_API_KEY="$AUTOTOUCH_API_KEY" \
-  autotouchai/autotouch-cli tables list --output json
+  nicoloat/autotouch-cli tables list --output json
 ```
 
 ### Environment Variables
@@ -54,7 +54,7 @@ If you use `autotouch setup` or `autotouch auth set-key` across container runs, 
 ```bash
 docker run --rm \
   -v "$HOME/.config/autotouch:/home/autotouch/.config/autotouch" \
-  autotouchai/autotouch-cli auth show
+  nicoloat/autotouch-cli auth show
 ```
 
 ## CI/CD Usage Example
@@ -72,7 +72,7 @@ jobs:
         run: |
           docker run --rm \
             -e AUTOTOUCH_API_KEY \
-            autotouchai/autotouch-cli auth check --output json
+            nicoloat/autotouch-cli auth check --output json
 ```
 
 ## Building Locally
